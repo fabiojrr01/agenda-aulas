@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agenda de Aulas</title>
+<style>
+:root{--bg:#eef1f5;--card:#fff;--tx:#14213d;--mut:#667089;--bd:#d9dee8;--ac:#14213d;--act:#fff;--dg:#c0392b;--ok:#1f9d55;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1524;--card:#18203a;--tx:#eaeefb;--mut:#9aa5c4;--bd:#2a3556;--ac:#f2c14e;--act:#14213d;--dg:#ff7a6b;--ok:#3ec877}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1524;--card:#18203a;--tx:#eaeefb;--mut:#9aa5c4;--bd:#2a3556;--ac:#f2c14e;--act:#14213d;--dg:#ff7a6b;--ok:#3ec877}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px 14px 32px}
+h1{font-size:24px;font-weight:900;letter-spacing:-.02em;margin:4px 0 12px}
+h2{font-size:17px;margin:0 0 10px}
+.tabs{display:flex;gap:4px;margin-bottom:14px}
+.tab{flex:1;padding:12px 2px;font-size:13px;border:2px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;font-family:inherit;font-weight:700}
+.tab.on{background:var(--ac);color:var(--act);border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
+input,select,textarea{width:100%;padding:12px;margin:0 0 8px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--tx)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.btn{width:100%;padding:13px;border:0;border-radius:12px;background:var(--ac);color:var(--act);font:inherit;font-weight:800;margin-top:2px}
+.btn.ghost{background:transparent;color:var(--tx);border:1px solid var(--bd);margin-top:8px}
+.btn.sm{width:auto;padding:9px 14px;margin:0}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}
+.item small{display:block;color:var(--mut)}
+.ico{border:0;background:transparent;font-size:20px;padding:6px 8px;color:var(--tx)}
+.mut{color:var(--mut)}
+.chip{display:inline-block;padding:1px 8px;border-radius:8px;font-size:12px;font-weight:800;background:#f2c14e;color:#14213d;margin:0 4px 0 0}
+.nav{display:flex;gap:8px;align-items:center;margin-bottom:10px}.nav b{flex:1;text-align:center}
+.nav button{padding:10px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;font-weight:700}
+.semana{display:grid;gap:10px}
+@media(min-width:760px){.semana{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.dia{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px}
+.dia h3{margin:0 0 6px;font-size:14px}
+.dia.hoje{border-color:#f2c14e;box-shadow:0 0 0 2px #f2c14e66}
+.slot{display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;font-size:13px}
+.slot.livre{border-color:var(--ok);background:#1f9d5518}
+.slot.aula{background:#6cb8f033;border-color:#6cb8f0}
+.slot.prova{background:#f2c14e44;border-color:#f2c14e}
+.slot.ocup{opacity:.55}
+.ok{font-weight:700;margin:0 0 10px;color:var(--ok)}
+.warn{background:#f2c14e33;border:1px solid #f2c14e;border-radius:10px;padding:10px;margin:0 0 10px;font-size:14px}
+.msg{color:var(--dg);margin:8px 0 0;font-weight:600}
+a.lk{color:inherit}
+</style></head><body><main>
+<h1>🚗 Agenda de Aulas</h1>
+<div class="tabs"><button class="tab" data-t="a" onclick="go('a')">Agenda</button><button class="tab" data-t="l" onclick="go('l')">Alunos</button><button class="tab" data-t="p" onclick="go('p')">Provas</button><button class="tab" data-t="m" onclick="go('m')">Materiais</button><button class="tab" data-t="c" onclick="go('c')">Horários</button></div>
+<div id="app"></div>
+</main>
+<script>
+const FIREBASE_CONFIG=window.__fakeFB?{fake:1}:{
+  "apiKey": "AIzaSyBB9-sGSGnILbXAUvh_9o6KsWOA3nt1WAw",
+  "authDomain": "sorteio-times-login.firebaseapp.com",
+  "projectId": "sorteio-times-login",
+  "storageBucket": "sorteio-times-login.firebasestorage.app",
+  "messagingSenderId": "423753117732",
+  "appId": "1:423753117732:web:64a5232430372616e3a8b1"
+};
+const DONO=window.__fakeFB?(window.__fakeDONO||""):"fabiojuniorfv1@gmail.com";
+window.addEventListener("unhandledrejection",e=>{msg="Erro inesperado: "+((e.reason&&e.reason.message)||e.reason);try{render()}catch(x){}});
+window.addEventListener("error",e=>{msg="Erro inesperado: "+e.message;try{render()}catch(x){}});
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cl=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const DIAS=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+const p2=n=>String(n).padStart(2,"0");
+const ds=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const segunda=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const mk=s=>s.slice(0,7);
+const mn=t=>{const [h,m]=t.split(":").map(Number);return h*60+m};
+const mt=n=>p2(Math.floor(n/60))+":"+p2(n%60);
+const br=s=>{const [y,m,d]=s.split("-");return d+"/"+m};
+const ov=(a,b,c,d)=>a<d&&c<b;
+const PATH={alunos:"instrutor/alunos",materiais:"instrutor/materiais",config:"instrutor/config",mes:k=>"instrutor/agenda-"+k};
+let FB=null,USER=null,fbErr=false,tab="a",err="",msg="",okMsg="",avisos=[];
+let alunos=[],materiais=[],cfg={aula:50,janelas:{}},meses={},unsub=[],watched=new Set();
+let semIni=segunda(new Date()),soLivres=false,pn=null,cancAsk=false,wq=Promise.resolve(),wn=0;
+let editA=null,delA=null,draftA=null,filtroA="",editP=null,delP=null,draftP=null,draftM=null,ftM="todos",delM=null,draftJ=null;
+/* ---------- armazenamento ---------- */
+function persist(kind,key){
+  const path=kind==="mes"?PATH.mes(key):PATH[kind];
+  const data=kind==="alunos"?{list:cl(alunos)}:kind==="materiais"?{list:cl(materiais)}:kind==="config"?cl(cfg):cl(meses[key]||{aulas:[],provas:[]});
+  if(!FIREBASE_CONFIG){LS("inst:"+path,data);return Promise.resolve()}
+  wn++;
+  wq=wq.then(async()=>{try{await FB.save(path,data)}catch(e){err="Não foi possível salvar. Verifique o login."}finally{wn--}});
+  return wq;
+}
+function aplica(kind,key,d){
+  if(wn)return;
+  if(kind==="alunos")alunos=cl((d&&d.list)||[]);
+  else if(kind==="materiais")materiais=cl((d&&d.list)||[]);
+  else if(kind==="config")cfg=Object.assign({aula:50,janelas:{}},d?cl(d):{});
+  else meses[key]=d?{aulas:cl(d.aulas||[]),provas:cl(d.provas||[])}:{aulas:[],provas:[]};
+}
+function carrega(kind,key){
+  const path=kind==="mes"?PATH.mes(key):PATH[kind];
+  if(!FIREBASE_CONFIG){aplica(kind,key,LS("inst:"+path));return}
+  unsub.push(FB.watch(path,d=>{aplica(kind,key,d);render()},()=>{}));
+}
+function garanteMes(k){if(watched.has(k))return;watched.add(k);carrega("mes",k)}
+function garanteSemana(){for(let i=0;i<7;i++)garanteMes(mk(ds(addD(semIni,i))))}
+function iniciaDados(){
+  carrega("alunos");carrega("materiais");carrega("config");
+  const h=new Date();for(let i=-1;i<=4;i++)garanteMes(mk(ds(new Date(h.getFullYear(),h.getMonth()+i,1))));
+  garanteSemana();
+}
+/* ---------- Firebase e acesso ---------- */
+async function fbInit(){
+  if(window.__fakeFB)return window.__fakeFB;
+  const B="https://www.gstatic.com/firebasejs/10.14.1/";
+  const [a,au,fs]=await Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js")]);
+  const app=a.initializeApp(FIREBASE_CONFIG),auth=au.getAuth(app),db=fs.getFirestore(app);
+  return{
+    onUser:cb=>au.onAuthStateChanged(auth,u=>cb(u?{email:(u.email||"").toLowerCase()}:null)),
+    login:()=>au.signInWithPopup(auth,new au.GoogleAuthProvider()),
+    logout:()=>au.signOut(auth),
+    watch:(p,ok,fail)=>fs.onSnapshot(fs.doc(db,p),s=>ok(s.exists()?s.data():null),e=>fail(e)),
+    save:(p,d)=>fs.setDoc(fs.doc(db,p),d)
+  };
+}
+async function boot(){
+  if(!FIREBASE_CONFIG){iniciaDados();render();return}
+  render();
+  try{FB=await fbInit()}catch(e){fbErr=true;render();return}
+  FB.onUser(u=>{USER=u;unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];watched=new Set();meses={};err="";if(u&&u.email===DONO)iniciaDados();render()});
+}
+async function fbLogin(){try{await FB.login()}catch(e){err="Não foi possível entrar: "+(e.code||e.message);render()}}
+function fbLogout(){FB.logout()}
+function gate(){
+  if(!FIREBASE_CONFIG)return "";
+  if(fbErr)return `<section class="card"><h2>Sem conexão</h2><p class="mut">Não foi possível carregar o serviço de acesso. Verifique a internet.</p><button class="btn" onclick="location.reload()">Tentar de novo</button></section>`;
+  if(!FB)return `<p class="mut">Carregando...</p>`;
+  if(!USER)return `<section class="card"><h2>Entrar</h2><p class="mut">Este app é de uso pessoal. Entre com a sua conta Google.</p><button class="btn" onclick="fbLogin()">Entrar com Google</button>${err?`<p class="msg">${esc(err)}</p>`:""}</section>`;
+  if(USER.email!==DONO)return `<section class="card"><h2>Sem acesso</h2><p class="mut">O e-mail ${esc(USER.email)} não tem acesso a este app.</p><button class="btn ghost" onclick="fbLogout()">Sair e usar outra conta</button></section>`;
+  return "";
+}
+function go(t){tab=t;err="";msg="";okMsg="";avisos=[];pn=null;cancAsk=false;editA=null;delA=null;draftA=null;editP=null;delP=null;draftP=null;draftM=null;delM=null;draftJ=null;if(t==="a")garanteSemana();render()}
+function render(){
+  const g=gate();
+  const who=FIREBASE_CONFIG&&USER&&!g?`<p class="mut" style="margin:0 0 10px;font-size:13px">${esc(USER.email)} · <a href="#" class="lk" onclick="fbLogout();return false">Sair</a></p>`:"";
+  const top=(msg?`<p class="msg">${msg}</p>`:"")+who+(okMsg?`<p class="ok">${esc(okMsg)}</p>`:"")+(avisos.length?`<div class="warn">${avisos.map(esc).join("<br>")}</div>`:"");
+  $("#app").innerHTML=g||(top+({a:vAgenda,l:vAlunos,p:vProvas,m:vMateriais,c:vConfig}[tab])());
+  $(".tabs").style.display=g?"none":"";
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+}
+/* ---------- utilidades de dados ---------- */
+const alunoNome=id=>{const a=alunos.find(x=>x.id===id);return a?a.nome:"(aluno removido)"};
+const mesDe=d=>meses[mk(d)]||{aulas:[],provas:[]};
+const aulasDe=d=>mesDe(d).aulas.filter(a=>a.data===d);
+const provasDe=d=>mesDe(d).provas.filter(a=>a.data===d);
+const todasProvas=()=>{const o=[];Object.keys(meses).forEach(k=>(meses[k].provas||[]).forEach(p=>o.push(p)));return o};
+const todasAulas=()=>{const o=[];Object.keys(meses).forEach(k=>(meses[k].aulas||[]).forEach(p=>o.push(p)));return o};
+const waLink=d=>"https://wa.me/"+(d.length<=11?"55"+d:d);
+const fmtW=d=>d.length===11?`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`:d.length===10?`(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`:d;
+function conflito(data,ini,fim,ignora){
+  const a=mn(ini),b=mn(fim),m=mesDe(data);
+  const x=m.aulas.find(y=>y.data===data&&y.id!==ignora&&ov(mn(y.ini),mn(y.fim),a,b));
+  if(x)return `Esse horário já tem aula marcada (${alunoNome(x.aluno)}, ${x.ini} às ${x.fim}).`;
+  const p=m.provas.find(y=>y.data===data&&y.id!==ignora&&ov(mn(y.ini),mn(y.fim),a,b));
+  if(p)return `Esse horário está ocupado por uma prova no Detran (${p.ini} às ${p.fim}).`;
+  return "";
+}
+/* ---------- Agenda ---------- */
+function slotsDoDia(d){
+  const jan=(cfg.janelas[(d.getDay()+6)%7]||[]),dur=cfg.aula||50,out=[];
+  jan.forEach(([a,b])=>{let t=mn(a);const f=mn(b);while(t+dur<=f){out.push([t,t+dur]);t+=dur}});
+  return out;
+}
+function cardDia(d){
+  const s=ds(d),aulas=aulasDe(s),provas=provasDe(s),it=[];
+  slotsDoDia(d).forEach(([a,b])=>{
+    if(aulas.find(x=>ov(mn(x.ini),mn(x.fim),a,b)))return;
+    it.push(provas.find(x=>ov(mn(x.ini),mn(x.fim),a,b))?{k:"ocup",a,b}:{k:"livre",a,b});
+  });
+  aulas.forEach(x=>it.push({k:"aula",a:mn(x.ini),b:mn(x.fim),x}));
+  provas.forEach(x=>it.push({k:"prova",a:mn(x.ini),b:mn(x.fim),x}));
+  it.sort((p,q)=>p.a-q.a||p.b-q.b);
+  const lista=it.filter(i=>!soLivres||i.k==="livre").map(i=>{
+    const h=`${mt(i.a)} às ${mt(i.b)}`;
+    if(i.k==="livre")return `<button class="slot livre" onclick="marcar('${s}',${i.a})">${h}<br>livre</button>`;
+    if(i.k==="ocup")return `<div class="slot ocup">${h}<br>ocupado (prova)</div>`;
+    if(i.k==="aula")return `<button class="slot aula" onclick="abrirAula('${i.x.id}')">${h}<br><b>${esc(alunoNome(i.x.aluno))}</b></button>`;
+    return `<button class="slot prova" onclick="irProva('${i.x.id}')">${h}<br><b>Prova no Detran</b> · ${VEIC[i.x.veic]}<br>${i.x.alunos.map(a=>esc(alunoNome(a))).join(", ")}</button>`;
+  }).join("");
+  const hoje=s===ds(new Date());
+  return `<div class="dia${hoje?" hoje":""}"><h3>${DIAS[(d.getDay()+6)%7]} ${br(s)}</h3>${lista||`<p class="mut" style="font-size:12px;margin:0">${it.length?"Sem horários livres":"Sem horários"}</p>`}</div>`;
+}
+function vAgenda(){
+  const fim=addD(semIni,6),dias=[0,1,2,3,4,5,6].map(i=>cardDia(addD(semIni,i)));
+  return `<div class="nav"><button onclick="semana(-1)" aria-label="Semana anterior">‹</button><b>${br(ds(semIni))} a ${br(ds(fim))}/${fim.getFullYear()}</b><button onclick="semana(1)" aria-label="Próxima semana">›</button></div>
+  <div class="nav"><button onclick="hojeSem()">Hoje</button><label style="display:flex;gap:8px;align-items:center;flex:1"><input type="checkbox" ${soLivres?"checked":""} onchange="soLivres=this.checked;render()"> Só horários livres</label><button onclick="extra()">+ Aula em outro horário</button></div>
+  ${painel()}<div class="semana">${dias.join("")}</div>`;
+}
+function semana(n){semIni=addD(semIni,7*n);garanteSemana();pn=null;err="";okMsg="";render()}
+function hojeSem(){semIni=segunda(new Date());garanteSemana();pn=null;render()}
+function marcar(s,a){pn={t:"marcar",data:s,ini:mt(a)};err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
+function extra(){pn={t:"extra",data:ds(new Date()),ini:"08:00"};err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
+function abrirAula(id){pn={t:"aula",id};cancAsk=false;err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
+function irProva(id){go("p");editProva(id)}
+function painel(){
+  if(!pn)return "";
+  if(pn.t==="aula"){
+    const a=todasAulas().find(x=>x.id===pn.id);if(!a)return "";
+    const al=alunos.find(x=>x.id===a.aluno);
+    return `<section class="card"><h2>${esc(alunoNome(a.aluno))}</h2><p>${br(a.data)} · ${a.ini} às ${a.fim}${a.obs?`<br><span class="mut">${esc(a.obs)}</span>`:""}</p>
+    ${al&&al.whats?`<p><a class="lk" href="${waLink(al.whats)}" target="_blank" rel="noopener">WhatsApp: ${fmtW(al.whats)}</a></p>`:""}
+    ${cancAsk?`<button class="btn" style="background:var(--dg);color:#fff" onclick="delAula('${a.id}')">Confirmar: cancelar esta aula</button>`:`<button class="btn ghost" onclick="cancAsk=true;render()">Cancelar esta aula</button>`}
+    <button class="btn ghost" onclick="pn=null;render()">Fechar</button></section>`;
+  }
+  if(!alunos.length)return `<section class="card"><p class="mut">Cadastre pelo menos um aluno na aba Alunos para marcar aulas.</p><button class="btn ghost" onclick="pn=null;render()">Fechar</button></section>`;
+  const opts=[...alunos].sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("");
+  const q=pn.t==="marcar"?`<p>${br(pn.data)} · ${pn.ini} às ${mt(mn(pn.ini)+(cfg.aula||50))}</p>`:
+    `<div class="row"><input id="pd" type="date" value="${pn.data}"><input id="pi" type="time" value="${pn.ini}"></div><p class="mut" style="font-size:13px;margin:0 0 8px">A aula dura ${cfg.aula||50} minutos.</p>`;
+  return `<section class="card"><h2>Marcar aula</h2>${q}<select id="pa"><option value="">Escolha o aluno</option>${opts}</select><input id="po" placeholder="Observação (opcional)" maxlength="120">
+  <button class="btn" onclick="salvarAula()">Marcar aula</button><button class="btn ghost" onclick="pn=null;err='';render()">Cancelar</button>${err?`<p class="msg">${esc(err)}</p>`:""}</section>`;
+}
+async function salvarAula(){
+  const aluno=$("#pa").value,obs=($("#po").value||"").trim();let data=pn.data,ini=pn.ini;
+  if(pn.t==="extra"){data=$("#pd").value;ini=$("#pi").value;pn={...pn,data,ini}}
+  if(!aluno){err="Escolha o aluno.";return render()}
+  if(!data||!ini){err="Informe o dia e o horário.";return render()}
+  garanteMes(mk(data));
+  const fim=mt(mn(ini)+(cfg.aula||50)),c=conflito(data,ini,fim);
+  if(c){err=c;return render()}
+  const k=mk(data);const m=meses[k]=meses[k]||{aulas:[],provas:[]};
+  m.aulas.push({id:uid(),data,ini,fim,aluno,obs});
+  okMsg=`Aula marcada: ${alunoNome(aluno)}, ${br(data)} às ${ini}.`;pn=null;err="";
+  await persist("mes",k);render();
+}
+async function delAula(id){
+  for(const k of Object.keys(meses)){const m=meses[k];const i=m.aulas.findIndex(a=>a.id===id);
+    if(i>=0){const a=m.aulas[i];m.aulas.splice(i,1);okMsg=`Aula cancelada: ${alunoNome(a.aluno)}, ${br(a.data)} às ${a.ini}.`;pn=null;cancAsk=false;await persist("mes",k);render();return}}
+}
+/* ---------- Alunos ---------- */
+const CAT={A:"Categoria A (moto)",B:"Categoria B (carro)",AB:"Categorias A e B"},CATC={A:"A",B:"B",AB:"A e B"};
+function proxAula(id){const h=ds(new Date());const l=todasAulas().filter(a=>a.aluno===id&&a.data>=h).sort((a,b)=>(a.data+a.ini).localeCompare(b.data+b.ini));return l[0]||null}
+function listaA(){
+  const q=norm(filtroA),l=[...alunos].filter(a=>!q||norm(a.nome).includes(q)).sort((a,b)=>a.nome.localeCompare(b.nome));
+  if(!l.length)return `<p class="mut">${alunos.length?"Nenhum aluno encontrado.":"Nenhum aluno ainda."}</p>`;
+  return l.map(a=>{const pa=proxAula(a.id);return `<div class="item"><div><b>${esc(a.nome)}</b><small><span class="chip">${CATC[a.cat]}</span>${a.prova?"com prova no Detran":"sem prova no Detran"}${pa?` · próxima aula ${br(pa.data)} ${pa.ini}`:""}</small>
+  ${a.whats?`<small><a class="lk" href="${waLink(a.whats)}" target="_blank" rel="noopener">WhatsApp ${fmtW(a.whats)}</a></small>`:""}${a.obs?`<small>${esc(a.obs)}</small>`:""}</div>
+  ${delA===a.id?`<div><button class="ico" style="font-size:14px;font-weight:800;color:var(--dg)" onclick="delAluno('${a.id}')">Sim, excluir</button><button class="ico" style="font-size:14px" onclick="delA=null;render()">Não</button></div>`:`<div><button class="ico" onclick="editAluno('${a.id}')" aria-label="Editar aluno">✎</button><button class="ico" onclick="delA='${a.id}';render()" aria-label="Excluir aluno">🗑</button></div>`}</div>`}).join("");
+}
+function filtraA(v){filtroA=v;$("#lal").innerHTML=listaA()}
+function vAlunos(){
+  const e=(editA&&alunos.find(a=>a.id===editA))||draftA||{nome:"",whats:"",cat:"B",prova:true,obs:""};
+  return `<section class="card"><h2>${editA?"Editar aluno":"Novo aluno"}</h2>
+  <input id="an" placeholder="Nome do aluno" maxlength="60" value="${esc(e.nome)}">
+  <input id="aw" type="tel" inputmode="numeric" placeholder="WhatsApp com DDD (opcional)" maxlength="20" value="${esc(e.whats||"")}">
+  <select id="ac">${Object.keys(CAT).map(k=>`<option value="${k}" ${e.cat===k?"selected":""}>${CAT[k]}</option>`).join("")}</select>
+  <select id="ap"><option value="1" ${e.prova?"selected":""}>Pacote com a prova no Detran</option><option value="0" ${e.prova?"":"selected"}>Pacote sem a prova no Detran</option></select>
+  <input id="ao" placeholder="Observação (opcional)" maxlength="120" value="${esc(e.obs||"")}">
+  <button class="btn" onclick="salvarAluno()">${editA?"Salvar alterações":"Adicionar aluno"}</button>${editA?`<button class="btn ghost" onclick="editA=null;draftA=null;err='';render()">Cancelar</button>`:""}
+  ${err?`<p class="msg">${esc(err)}</p>`:""}</section>
+  <section class="card"><h2>Alunos (${alunos.length})</h2><input id="bs" placeholder="Buscar aluno" oninput="filtraA(this.value)" value="${esc(filtroA)}"><div id="lal">${listaA()}</div></section>`;
+}
+async function salvarAluno(){
+  const nome=$("#an").value.trim(),whats=($("#aw").value||"").replace(/\D/g,""),cat=$("#ac").value,prova=$("#ap").value==="1",obs=$("#ao").value.trim();
+  draftA={nome,whats,cat,prova,obs};
+  if(!nome){err="Digite o nome do aluno.";return render()}
+  if(whats&&(whats.length<10||whats.length>13)){err="O WhatsApp deve ter DDD e número (10 a 11 dígitos).";return render()}
+  if(editA){Object.assign(alunos.find(a=>a.id===editA),{nome,whats,cat,prova,obs});okMsg=nome+" atualizado.";editA=null}
+  else{alunos.push({id:uid(),nome,whats,cat,prova,obs});okMsg=nome+" cadastrado."}
+  draftA=null;err="";await persist("alunos");render();
+}
+function editAluno(id){editA=id;draftA=null;err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
+async function delAluno(id){const a=alunos.find(x=>x.id===id);alunos=alunos.filter(x=>x.id!==id);delA=null;okMsg=(a?a.nome:"Aluno")+" foi excluído.";await persist("alunos");render()}
+/* ---------- Provas no Detran ---------- */
+const VEIC={carro:"Carro",moto:"Moto",ambos:"Carro e moto"};
+const cmpP=(a,b)=>(a.data+a.ini).localeCompare(b.data+b.ini);
+function cardProva(p){
+  return `<div class="item"><div><b>${br(p.data)} · ${p.ini} às ${p.fim}</b><small><span class="chip">${VEIC[p.veic]}</span>${p.alunos.map(a=>esc(alunoNome(a))).join(", ")}</small>${p.obs?`<small>${esc(p.obs)}</small>`:""}</div>
+  ${delP===p.id?`<div><button class="ico" style="font-size:14px;font-weight:800;color:var(--dg)" onclick="delProva('${p.id}')">Sim, excluir</button><button class="ico" style="font-size:14px" onclick="delP=null;render()">Não</button></div>`:`<div><button class="ico" onclick="editProva('${p.id}')" aria-label="Editar prova">✎</button><button class="ico" onclick="delP='${p.id}';render()" aria-label="Excluir prova">🗑</button></div>`}</div>`;
+}
+function vProvas(){
+  const hoje=ds(new Date()),todas=todasProvas();
+  const prox=todas.filter(p=>p.data>=hoje).sort(cmpP),ant=todas.filter(p=>p.data<hoje).sort((a,b)=>cmpP(b,a)).slice(0,10);
+  const e=(editP&&todas.find(p=>p.id===editP))||draftP||{data:hoje,ini:"08:00",fim:"11:00",veic:"carro",alunos:[],obs:""};
+  const al=[...alunos].sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>`<label class="item"><span><b>${esc(a.nome)}</b><small>${CATC[a.cat]} · ${a.prova?"com prova no pacote":"sem prova no pacote"}</small></span><input type="checkbox" class="pvs" value="${a.id}" ${e.alunos.includes(a.id)?"checked":""}></label>`).join("");
+  return `<section class="card"><h2>${editP?"Editar prova":"Agendar prova prática no Detran"}</h2>
+  <input id="pvd" type="date" value="${e.data}">
+  <div class="row"><div><label class="mut" for="pvi">Início</label><input id="pvi" type="time" value="${e.ini}"></div><div><label class="mut" for="pvf">Fim</label><input id="pvf" type="time" value="${e.fim}"></div></div>
+  <select id="pvv">${Object.keys(VEIC).map(k=>`<option value="${k}" ${e.veic===k?"selected":""}>${VEIC[k]}</option>`).join("")}</select>
+  <h2 style="font-size:15px;margin:6px 0 0">Alunos que vão fazer a prova</h2>${al||`<p class="mut">Cadastre alunos primeiro.</p>`}
+  <input id="pvo" placeholder="Observação (opcional)" maxlength="120" style="margin-top:8px" value="${esc(e.obs||"")}">
+  <button class="btn" onclick="salvarProva()">${editP?"Salvar alterações":"Agendar prova"}</button>${editP?`<button class="btn ghost" onclick="editP=null;draftP=null;err='';render()">Cancelar</button>`:""}
+  ${err?`<p class="msg">${esc(err)}</p>`:""}</section>
+  <section class="card"><h2>Próximas provas (${prox.length})</h2>${prox.map(cardProva).join("")||`<p class="mut">Nenhuma prova agendada.</p>`}</section>
+  ${ant.length?`<section class="card"><h2>Provas anteriores</h2>${ant.map(cardProva).join("")}</section>`:""}`;
+}
+function avisosProva(p){
+  const out=[],n=aulasDe(p.data).filter(a=>ov(mn(a.ini),mn(a.fim),mn(p.ini),mn(p.fim))).length;
+  if(n)out.push(`Atenção: há ${n} aula(s) marcada(s) nesse horário.`);
+  p.alunos.forEach(id=>{const a=alunos.find(x=>x.id===id);if(!a)return;
+    if(p.veic==="carro"&&a.cat==="A")out.push(`${a.nome} tem só a categoria A (moto) e a prova é de carro.`);
+    if(p.veic==="moto"&&a.cat==="B")out.push(`${a.nome} tem só a categoria B (carro) e a prova é de moto.`);
+    if(p.veic==="ambos"&&a.cat!=="AB")out.push(`${a.nome} não tem as categorias A e B, e a prova é de carro e moto.`);
+    if(!a.prova)out.push(`${a.nome} está com o pacote sem a prova no Detran.`)});
+  return out;
+}
+async function salvarProva(){
+  const data=$("#pvd").value,ini=$("#pvi").value,fim=$("#pvf").value,veic=$("#pvv").value,obs=$("#pvo").value.trim();
+  const ids=[...document.querySelectorAll(".pvs:checked")].map(x=>x.value);
+  draftP={data,ini,fim,veic,alunos:ids,obs};
+  if(!data||!ini||!fim){err="Informe o dia, o início e o fim.";return render()}
+  if(mn(fim)<=mn(ini)){err="O fim precisa ser depois do início.";return render()}
+  if(!ids.length){err="Marque pelo menos um aluno.";return render()}
+  const k=mk(data);garanteMes(k);
+  let antigo=null;
+  if(editP){for(const kk of Object.keys(meses)){const i=meses[kk].provas.findIndex(p=>p.id===editP);if(i>=0){antigo=kk;meses[kk].provas.splice(i,1)}}}
+  const p={id:editP||uid(),data,ini,fim,veic,alunos:ids,obs};
+  const m=meses[k]=meses[k]||{aulas:[],provas:[]};m.provas.push(p);
+  okMsg=`Prova ${editP?"atualizada":"agendada"}: ${br(data)}, ${ini} às ${fim}, ${VEIC[veic].toLowerCase()}.`;avisos=avisosProva(p);
+  editP=null;draftP=null;err="";
+  if(antigo&&antigo!==k)await persist("mes",antigo);
+  await persist("mes",k);render();
+}
+function editProva(id){editP=id;draftP=null;err="";okMsg="";avisos=[];render();window.scrollTo({top:0,behavior:"smooth"})}
+async function delProva(id){
+  for(const k of Object.keys(meses)){const i=meses[k].provas.findIndex(p=>p.id===id);if(i>=0){meses[k].provas.splice(i,1);delP=null;okMsg="Prova excluída.";await persist("mes",k);render();return}}
+}
+/* ---------- Materiais ---------- */
+const TIPOM={video:"Vídeo",imagem:"Imagem",doc:"Documento",outro:"Outro"};
+function vMateriais(){
+  const e=draftM||{titulo:"",link:"",tipo:"video",nota:""};
+  const l=materiais.filter(m=>ftM==="todos"||m.tipo===ftM);
+  return `<section class="card"><h2>Novo material</h2>
+  <input id="mt" placeholder="Título (ex.: Percurso da prova de carro)" maxlength="80" value="${esc(e.titulo)}">
+  <input id="ml" type="url" placeholder="Link (YouTube, Google Drive, etc.)" maxlength="500" value="${esc(e.link)}">
+  <select id="mp">${Object.keys(TIPOM).map(k=>`<option value="${k}" ${e.tipo===k?"selected":""}>${TIPOM[k]}</option>`).join("")}</select>
+  <input id="mn" placeholder="Anotação (opcional)" maxlength="200" value="${esc(e.nota||"")}">
+  <button class="btn" onclick="salvarMaterial()">Salvar material</button>${err?`<p class="msg">${esc(err)}</p>`:""}</section>
+  <section class="card"><h2>Materiais (${materiais.length})</h2>
+  <div class="bar nav" style="flex-wrap:wrap">${["todos",...Object.keys(TIPOM)].map(k=>`<button style="${ftM===k?"background:#f2c14e;color:#14213d;border-color:#f2c14e":""}" onclick="ftM='${k}';render()">${k==="todos"?"Todos":TIPOM[k]}</button>`).join("")}</div>
+  ${l.map(m=>`<div class="item"><div><b>${esc(m.titulo)}</b><small><span class="chip">${TIPOM[m.tipo]||"Outro"}</span>${m.nota?esc(m.nota):""}</small>
+  <small><a class="lk" href="${esc(m.link)}" target="_blank" rel="noopener">Abrir</a> · <a class="lk" href="#" onclick="copiarLink('${m.id}');return false">Copiar link</a> · <a class="lk" href="https://wa.me/?text=${encodeURIComponent(m.titulo+"\n"+m.link)}" target="_blank" rel="noopener">Enviar no WhatsApp</a></small></div>
+  ${delM===m.id?`<div><button class="ico" style="font-size:14px;font-weight:800;color:var(--dg)" onclick="delMaterial('${m.id}')">Sim, excluir</button><button class="ico" style="font-size:14px" onclick="delM=null;render()">Não</button></div>`:`<button class="ico" onclick="delM='${m.id}';render()" aria-label="Excluir material">🗑</button>`}</div>`).join("")||`<p class="mut">Nenhum material${ftM==="todos"?" ainda":" neste tipo"}.</p>`}</section>`;
+}
+async function salvarMaterial(){
+  const titulo=$("#mt").value.trim();let link=$("#ml").value.trim();const tipo=$("#mp").value,nota=$("#mn").value.trim();
+  draftM={titulo,link,tipo,nota};
+  if(!titulo){err="Digite o título do material.";return render()}
+  if(!link){err="Cole o link do material.";return render()}
+  if(!/^https?:\/\//i.test(link))link="https://"+link;
+  if(!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(link)){err="Esse link não parece válido.";return render()}
+  materiais.unshift({id:uid(),titulo,link,tipo,nota});draftM=null;err="";okMsg=titulo+" salvo.";await persist("materiais");render();
+}
+async function delMaterial(id){materiais=materiais.filter(m=>m.id!==id);delM=null;okMsg="Material excluído.";await persist("materiais");render()}
+function copiarLink(id){
+  const m=materiais.find(x=>x.id===id);if(!m)return;
+  const ok=()=>{okMsg="Link copiado.";render()},fb=()=>{const a=document.createElement("textarea");a.value=m.link;document.body.appendChild(a);a.select();try{document.execCommand("copy");ok()}catch(e){err="Não foi possível copiar.";render()}a.remove()};
+  try{navigator.clipboard.writeText(m.link).then(ok,fb)}catch(e){fb()}
+}
+/* ---------- Horários de atendimento ---------- */
+function vConfig(){
+  const j=draftJ||{dias:[0,1,2,3,4],ini:"06:00",fim:"07:40"},dur=cfg.aula||50;
+  const lista=DIAS.map((n,i)=>{const w=cfg.janelas[i]||[];return w.length?`<div class="item" style="display:block"><b>${n}</b>${w.map(([a,b],x)=>`<div class="item" style="border-top:0;padding:4px 0"><span>${a} às ${b} <span class="mut">(${Math.floor((mn(b)-mn(a))/dur)} aula(s))</span></span><button class="ico" onclick="delJanela(${i},${x})" aria-label="Remover horário de ${n}">🗑</button></div>`).join("")}</div>`:""}).join("");
+  return `${err?`<p class="msg">${esc(err)}</p>`:""}<section class="card"><h2>Duração da aula</h2><div class="row"><input id="cd" type="number" min="20" max="180" value="${dur}"><button class="btn sm" onclick="setAula()">Salvar</button></div></section>
+  <section class="card"><h2>Adicionar horário de atendimento</h2><p class="mut" style="margin:0 0 6px;font-size:13px">Ex.: 06:00 às 07:40 vira 2 aulas de ${dur} minutos.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${DIAS.map((n,i)=>`<label style="display:flex;gap:4px;align-items:center;border:1px solid var(--bd);border-radius:8px;padding:6px 8px"><input type="checkbox" class="jd" value="${i}" ${j.dias.includes(i)?"checked":""}>${n}</label>`).join("")}</div>
+  <div class="row"><div><label class="mut" for="ji">Início</label><input id="ji" type="time" value="${j.ini}"></div><div><label class="mut" for="jf">Fim</label><input id="jf" type="time" value="${j.fim}"></div></div>
+  <button class="btn" onclick="addJanela()">Adicionar horário</button></section>
+  <section class="card"><h2>Horários cadastrados</h2>${lista||`<p class="mut">Nenhum horário ainda.</p>`}</section>`;
+}
+async function setAula(){const v=Math.round(+$("#cd").value);if(!(v>=20&&v<=180)){err="Use entre 20 e 180 minutos.";return render()}cfg.aula=v;err="";okMsg="Duração da aula: "+v+" minutos.";await persist("config");render()}
+async function addJanela(){
+  const dias=[...document.querySelectorAll(".jd:checked")].map(x=>+x.value),ini=$("#ji").value,fim=$("#jf").value;
+  draftJ={dias,ini,fim};
+  if(!dias.length){err="Marque pelo menos um dia.";return render()}
+  if(!ini||!fim||mn(fim)<=mn(ini)){err="O fim precisa ser depois do início.";return render()}
+  if(mn(fim)-mn(ini)<(cfg.aula||50)){err="Esse período é menor que uma aula.";return render()}
+  for(const d of dias){const w=cfg.janelas[d]||[];if(w.some(([a,b])=>ov(mn(a),mn(b),mn(ini),mn(fim)))){err=`Já existe um horário que cruza com esse em ${DIAS[d]}.`;return render()}}
+  dias.forEach(d=>{cfg.janelas[d]=[...(cfg.janelas[d]||[]),[ini,fim]].sort((a,b)=>mn(a[0])-mn(b[0]))});
+  draftJ=null;err="";okMsg=`Horário ${ini} às ${fim} adicionado.`;await persist("config");render();
+}
+async function delJanela(d,i){cfg.janelas[d].splice(i,1);if(!cfg.janelas[d].length)delete cfg.janelas[d];okMsg="Horário removido.";await persist("config");render()}
+boot();
+</script></body></html>
