@@ -39,6 +39,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--tx)}
 .slot.aula{background:#6cb8f033;border-color:#6cb8f0}
 .slot.prova{background:#f2c14e44;border-color:#f2c14e}
 .slot.ocup{opacity:.55}
+.slot.sel{background:#f2c14e66;border-color:#f2c14e;font-weight:700}
 .ok{font-weight:700;margin:0 0 10px;color:var(--ok)}
 .warn{background:#f2c14e33;border:1px solid #f2c14e;border-radius:10px;padding:10px;margin:0 0 10px;font-size:14px}
 .msg{color:var(--dg);margin:8px 0 0;font-weight:600}
@@ -87,14 +88,15 @@ function persist(kind,key){
   const data=kind==="alunos"?{list:cl(alunos)}:kind==="materiais"?{list:cl(materiais)}:kind==="config"?cl(cfg):cl(meses[key]||{aulas:[],provas:[]});
   if(!FIREBASE_CONFIG){LS("inst:"+path,data);return Promise.resolve()}
   wn++;
-  wq=wq.then(async()=>{try{await FB.save(path,data)}catch(e){err="Não foi possível salvar. Verifique o login."}finally{wn--}});
+  wq=wq.then(async()=>{try{await FB.save(path,data)}catch(e){msg=esc("Não foi possível salvar no servidor ("+(e.code||e.message)+"). A alteração pode ser perdida ao recarregar.")}finally{wn--}});
   return wq;
 }
+function normCfg(c){c.janelas=c.janelas||{};Object.keys(c.janelas).forEach(k=>{c.janelas[k]=(c.janelas[k]||[]).map(w=>Array.isArray(w)?{a:w[0],b:w[1]}:w)});return c}
 function aplica(kind,key,d){
   if(wn)return;
   if(kind==="alunos")alunos=cl((d&&d.list)||[]);
   else if(kind==="materiais")materiais=cl((d&&d.list)||[]);
-  else if(kind==="config")cfg=Object.assign({aula:50,janelas:{}},d?cl(d):{});
+  else if(kind==="config")cfg=normCfg(Object.assign({aula:50,janelas:{}},d?cl(d):{}));
   else meses[key]=d?{aulas:cl(d.aulas||[]),provas:cl(d.provas||[])}:{aulas:[],provas:[]};
 }
 function carrega(kind,key){
@@ -168,7 +170,7 @@ function conflito(data,ini,fim,ignora){
 /* ---------- Agenda ---------- */
 function slotsDoDia(d){
   const jan=(cfg.janelas[(d.getDay()+6)%7]||[]),dur=cfg.aula||50,out=[];
-  jan.forEach(([a,b])=>{let t=mn(a);const f=mn(b);while(t+dur<=f){out.push([t,t+dur]);t+=dur}});
+  jan.forEach(({a,b})=>{let t=mn(a);const f=mn(b);while(t+dur<=f){out.push([t,t+dur]);t+=dur}});
   return out;
 }
 function cardDia(d){
@@ -182,7 +184,7 @@ function cardDia(d){
   it.sort((p,q)=>p.a-q.a||p.b-q.b);
   const lista=it.filter(i=>!soLivres||i.k==="livre").map(i=>{
     const h=`${mt(i.a)} às ${mt(i.b)}`;
-    if(i.k==="livre")return `<button class="slot livre" onclick="marcar('${s}',${i.a})">${h}<br>livre</button>`;
+    if(i.k==="livre")return `<button class="slot livre${pn&&pn.t==="marcar"&&pn.slots.some(z=>z.data===s&&z.ini===mt(i.a))?" sel":""}" onclick="marcar('${s}',${i.a})">${h}<br>livre</button>`;
     if(i.k==="ocup")return `<div class="slot ocup">${h}<br>ocupado (prova)</div>`;
     if(i.k==="aula")return `<button class="slot aula" onclick="abrirAula('${i.x.id}')">${h}<br><b>${esc(alunoNome(i.x.aluno))}</b></button>`;
     return `<button class="slot prova" onclick="irProva('${i.x.id}')">${h}<br><b>Prova no Detran</b> · ${VEIC[i.x.veic]}<br>${i.x.alunos.map(a=>esc(alunoNome(a))).join(", ")}</button>`;
@@ -198,7 +200,11 @@ function vAgenda(){
 }
 function semana(n){semIni=addD(semIni,7*n);garanteSemana();pn=null;err="";okMsg="";render()}
 function hojeSem(){semIni=segunda(new Date());garanteSemana();pn=null;render()}
-function marcar(s,a){pn={t:"marcar",data:s,ini:mt(a)};err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
+function marcar(s,a){
+  const ini=mt(a);err="";okMsg="";
+  if(pn&&pn.t==="marcar"){const i=pn.slots.findIndex(x=>x.data===s&&x.ini===ini);if(i>=0)pn.slots.splice(i,1);else pn.slots.push({data:s,ini});if(!pn.slots.length)pn=null;render();return}
+  pn={t:"marcar",slots:[{data:s,ini}]};render();window.scrollTo({top:0,behavior:"smooth"});
+}
 function extra(){pn={t:"extra",data:ds(new Date()),ini:"08:00"};err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
 function abrirAula(id){pn={t:"aula",id};cancAsk=false;err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
 function irProva(id){go("p");editProva(id)}
@@ -214,23 +220,27 @@ function painel(){
   }
   if(!alunos.length)return `<section class="card"><p class="mut">Cadastre pelo menos um aluno na aba Alunos para marcar aulas.</p><button class="btn ghost" onclick="pn=null;render()">Fechar</button></section>`;
   const opts=[...alunos].sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("");
-  const q=pn.t==="marcar"?`<p>${br(pn.data)} · ${pn.ini} às ${mt(mn(pn.ini)+(cfg.aula||50))}</p>`:
+  const sl=pn.t==="marcar"?[...pn.slots].sort((x,y)=>(x.data+x.ini).localeCompare(y.data+y.ini)):[],n=pn.t==="marcar"?pn.slots.length:1;
+  const q=pn.t==="marcar"?`<p>${sl.map(x=>`${br(x.data)} · ${x.ini} às ${mt(mn(x.ini)+(cfg.aula||50))}`).join("<br>")}</p><p class="mut" style="font-size:13px;margin:0 0 8px">Toque em outros horários livres para marcar mais de uma aula seguida.</p>`:
     `<div class="row"><input id="pd" type="date" value="${pn.data}"><input id="pi" type="time" value="${pn.ini}"></div><p class="mut" style="font-size:13px;margin:0 0 8px">A aula dura ${cfg.aula||50} minutos.</p>`;
-  return `<section class="card"><h2>Marcar aula</h2>${q}<select id="pa"><option value="">Escolha o aluno</option>${opts}</select><input id="po" placeholder="Observação (opcional)" maxlength="120">
-  <button class="btn" onclick="salvarAula()">Marcar aula</button><button class="btn ghost" onclick="pn=null;err='';render()">Cancelar</button>${err?`<p class="msg">${esc(err)}</p>`:""}</section>`;
+  return `<section class="card" ${pn.t==="marcar"?'style="position:sticky;top:0;z-index:5;box-shadow:0 4px 14px #0003"':""}><h2>Marcar aula</h2>${q}<select id="pa"><option value="">Escolha o aluno</option>${opts}</select><input id="po" placeholder="Observação (opcional)" maxlength="120">
+  <button class="btn" onclick="salvarAula()">Marcar ${n===1?"aula":n+" aulas"}</button><button class="btn ghost" onclick="pn=null;err='';render()">Cancelar</button>${err?`<p class="msg">${esc(err)}</p>`:""}</section>`;
 }
 async function salvarAula(){
-  const aluno=$("#pa").value,obs=($("#po").value||"").trim();let data=pn.data,ini=pn.ini;
-  if(pn.t==="extra"){data=$("#pd").value;ini=$("#pi").value;pn={...pn,data,ini}}
+  const aluno=$("#pa").value,obs=($("#po").value||"").trim();let lista;
+  if(pn.t==="extra"){const data=$("#pd").value,ini=$("#pi").value;pn={...pn,data,ini};lista=[{data,ini}]}
+  else lista=[...pn.slots].sort((x,y)=>(x.data+x.ini).localeCompare(y.data+y.ini));
   if(!aluno){err="Escolha o aluno.";return render()}
-  if(!data||!ini){err="Informe o dia e o horário.";return render()}
-  garanteMes(mk(data));
-  const fim=mt(mn(ini)+(cfg.aula||50)),c=conflito(data,ini,fim);
-  if(c){err=c;return render()}
-  const k=mk(data);const m=meses[k]=meses[k]||{aulas:[],provas:[]};
-  m.aulas.push({id:uid(),data,ini,fim,aluno,obs});
-  okMsg=`Aula marcada: ${alunoNome(aluno)}, ${br(data)} às ${ini}.`;pn=null;err="";
-  await persist("mes",k);render();
+  if(lista.some(x=>!x.data||!x.ini)){err="Informe o dia e o horário.";return render()}
+  lista.forEach(x=>garanteMes(mk(x.data)));
+  const dur=cfg.aula||50;
+  for(const x of lista){const c=conflito(x.data,x.ini,mt(mn(x.ini)+dur));if(c){err=(lista.length>1?`${br(x.data)} ${x.ini}: `:"")+c;return render()}}
+  const chaves=new Set();
+  lista.forEach(x=>{const k=mk(x.data),m=meses[k]=meses[k]||{aulas:[],provas:[]};m.aulas.push({id:uid(),data:x.data,ini:x.ini,fim:mt(mn(x.ini)+dur),aluno,obs});chaves.add(k)});
+  okMsg=lista.length===1?`Aula marcada: ${alunoNome(aluno)}, ${br(lista[0].data)} às ${lista[0].ini}.`:`${lista.length} aulas marcadas para ${alunoNome(aluno)}: ${lista.map(x=>br(x.data)+" "+x.ini).join(", ")}.`;
+  pn=null;err="";
+  for(const k of chaves)await persist("mes",k);
+  render();
 }
 async function delAula(id){
   for(const k of Object.keys(meses)){const m=meses[k];const i=m.aulas.findIndex(a=>a.id===id);
@@ -359,7 +369,7 @@ function copiarLink(id){
 /* ---------- Horários de atendimento ---------- */
 function vConfig(){
   const j=draftJ||{dias:[0,1,2,3,4],ini:"06:00",fim:"07:40"},dur=cfg.aula||50;
-  const lista=DIAS.map((n,i)=>{const w=cfg.janelas[i]||[];return w.length?`<div class="item" style="display:block"><b>${n}</b>${w.map(([a,b],x)=>`<div class="item" style="border-top:0;padding:4px 0"><span>${a} às ${b} <span class="mut">(${Math.floor((mn(b)-mn(a))/dur)} aula(s))</span></span><button class="ico" onclick="delJanela(${i},${x})" aria-label="Remover horário de ${n}">🗑</button></div>`).join("")}</div>`:""}).join("");
+  const lista=DIAS.map((n,i)=>{const w=cfg.janelas[i]||[];return w.length?`<div class="item" style="display:block"><b>${n}</b>${w.map(({a,b},x)=>`<div class="item" style="border-top:0;padding:4px 0"><span>${a} às ${b} <span class="mut">(${Math.floor((mn(b)-mn(a))/dur)} aula(s))</span></span><button class="ico" onclick="delJanela(${i},${x})" aria-label="Remover horário de ${n}">🗑</button></div>`).join("")}</div>`:""}).join("");
   return `${err?`<p class="msg">${esc(err)}</p>`:""}<section class="card"><h2>Duração da aula</h2><div class="row"><input id="cd" type="number" min="20" max="180" value="${dur}"><button class="btn sm" onclick="setAula()">Salvar</button></div></section>
   <section class="card"><h2>Adicionar horário de atendimento</h2><p class="mut" style="margin:0 0 6px;font-size:13px">Ex.: 06:00 às 07:40 vira 2 aulas de ${dur} minutos.</p>
   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${DIAS.map((n,i)=>`<label style="display:flex;gap:4px;align-items:center;border:1px solid var(--bd);border-radius:8px;padding:6px 8px"><input type="checkbox" class="jd" value="${i}" ${j.dias.includes(i)?"checked":""}>${n}</label>`).join("")}</div>
@@ -374,8 +384,8 @@ async function addJanela(){
   if(!dias.length){err="Marque pelo menos um dia.";return render()}
   if(!ini||!fim||mn(fim)<=mn(ini)){err="O fim precisa ser depois do início.";return render()}
   if(mn(fim)-mn(ini)<(cfg.aula||50)){err="Esse período é menor que uma aula.";return render()}
-  for(const d of dias){const w=cfg.janelas[d]||[];if(w.some(([a,b])=>ov(mn(a),mn(b),mn(ini),mn(fim)))){err=`Já existe um horário que cruza com esse em ${DIAS[d]}.`;return render()}}
-  dias.forEach(d=>{cfg.janelas[d]=[...(cfg.janelas[d]||[]),[ini,fim]].sort((a,b)=>mn(a[0])-mn(b[0]))});
+  for(const d of dias){const w=cfg.janelas[d]||[];if(w.some(({a,b})=>ov(mn(a),mn(b),mn(ini),mn(fim)))){err=`Já existe um horário que cruza com esse em ${DIAS[d]}.`;return render()}}
+  dias.forEach(d=>{cfg.janelas[d]=[...(cfg.janelas[d]||[]),{a:ini,b:fim}].sort((x,y)=>mn(x.a)-mn(y.a))});
   draftJ=null;err="";okMsg=`Horário ${ini} às ${fim} adicionado.`;await persist("config");render();
 }
 async function delJanela(d,i){cfg.janelas[d].splice(i,1);if(!cfg.janelas[d].length)delete cfg.janelas[d];okMsg="Horário removido.";await persist("config");render()}
