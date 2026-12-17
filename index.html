@@ -35,11 +35,11 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--tx)}
 .cht.hoje{background:#f2c14e66}
 .chr{position:relative;font-size:11px;color:var(--mut)}
 .chr span{position:absolute;right:4px;transform:translateY(2px)}
-.cdia{position:relative;border-left:1px solid var(--bd);background-image:repeating-linear-gradient(to bottom,var(--bd) 0,var(--bd) 1px,transparent 1px,transparent 60px)}
+.cdia{position:relative;border-left:1px solid var(--bd);background-image:repeating-linear-gradient(to bottom,var(--bd) 0,var(--bd) 1px,transparent 1px,transparent var(--h,60px))}
 .cdia.hoje{background-color:#f2c14e22}
-.ev{position:absolute;left:2px;right:2px;width:auto;margin:0;padding:2px 4px;overflow:hidden;font-size:11px;line-height:1.25;text-align:left;border-radius:6px}
-.ev{white-space:nowrap}.ev.prova{white-space:normal}.ev b{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
-.ev.ocup{z-index:1}.ev.livre,.ev.aula{z-index:2}.ev.prova{z-index:3}
+.slot.ev{position:absolute;left:2px;right:2px;width:auto;margin:0;padding:2px 4px;overflow:hidden;font-size:11px;line-height:1.25;text-align:left;border-radius:6px}
+.slot.ev{white-space:nowrap}.slot.ev.prova{white-space:normal;background:#f2c14e;color:#14213d;border-color:#d9a82f}.slot.ev b{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.slot.ev.ocup{z-index:1}.slot.ev.livre,.slot.ev.aula{z-index:2}.slot.ev.prova{z-index:3}
 .slot{display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;font-size:13px}
 .slot.livre{border-color:var(--ok);background:#1f9d5518}
 .slot.aula{background:#6cb8f033;border-color:#6cb8f0}
@@ -179,14 +179,14 @@ function slotsDoDia(d){
   jan.forEach(({a,b})=>{let t=mn(a);const f=mn(b);while(t+dur<=f){out.push([t,t+dur]);t+=dur}});
   return out;
 }
-const KPX=1;
+const KPX=0.7;
 function calendario(){
   const dias=[0,1,2,3,4,5,6].map(i=>addD(semIni,i)),hoje=ds(new Date());
   const cols=dias.map(d=>{
     const s=ds(d),aulas=aulasDe(s),provas=provasDe(s),it=[];
     slotsDoDia(d).forEach(([a,b])=>{
       if(aulas.find(x=>ov(mn(x.ini),mn(x.fim),a,b)))return;
-      it.push(provas.find(x=>ov(mn(x.ini),mn(x.fim),a,b))?{k:"ocup",a,b}:{k:"livre",a,b});
+      if(!provas.find(x=>ov(mn(x.ini),mn(x.fim),a,b)))it.push({k:"livre",a,b});
     });
     aulas.forEach(x=>it.push({k:"aula",a:mn(x.ini),b:mn(x.fim),x}));
     provas.forEach(x=>it.push({k:"prova",a:mn(x.ini),b:mn(x.fim),x}));
@@ -198,16 +198,16 @@ function calendario(){
   const H=(fim-ini)*KPX;
   const horas=[];for(let t=ini;t<fim;t+=60)horas.push(t);
   const bloco=(s,i)=>{
-    const h=`${mt(i.a)}–${mt(i.b)}`,st=`top:${(i.a-ini)*KPX}px;height:${Math.max(18,(i.b-i.a)*KPX-2)}px`;
-    if(i.k==="livre")return `<button class="slot ev livre${pn&&pn.t==="marcar"&&pn.slots.some(z=>z.data===s&&z.ini===mt(i.a))?" sel":""}" style="${st}" onclick="marcar('${s}',${i.a})">${h}<br>livre</button>`;
-    if(i.k==="ocup")return `<div class="slot ev ocup" style="${st}">${h}<br>prova</div>`;
-    if(i.k==="aula")return `<button class="slot ev aula" style="${st}" onclick="abrirAula('${i.x.id}')">${h}<br><b>${esc(alunoNome(i.x.aluno))}</b></button>`;
-    return `<button class="slot ev prova" style="${st}" onclick="irProva('${i.x.id}')">${h}<br><b>Prova Detran</b> · ${VEIC[i.x.veic]}<br>${i.x.alunos.map(a=>esc(alunoNome(a))).join(", ")}</button>`;
+    const h=`${mt(i.a)}–${mt(i.b)}`,alt=Math.max(20,Math.round((i.b-i.a)*KPX)-2),st=`top:${Math.round((i.a-ini)*KPX)}px;height:${alt}px`,um=alt<44;
+    if(i.k==="livre")return `<button class="slot ev livre${pn&&pn.t==="marcar"&&pn.slots.some(z=>z.data===s&&z.ini===mt(i.a))?" sel":""}" style="${st}" title="${h} · livre" onclick="marcar('${s}',${i.a})">${um?mt(i.a)+" livre":h+"<br>livre"}</button>`;
+    if(i.k==="aula"){const n=esc(alunoNome(i.x.aluno));return `<button class="slot ev aula" style="${st}" title="${h} · ${n}${i.x.obs?" · "+esc(i.x.obs):""}" onclick="abrirAula('${i.x.id}')">${um?mt(i.a)+" <b>"+n+"</b>":h+"<br><b>"+n+"</b>"}</button>`}
+    const nomes=i.x.alunos.map(a=>esc(alunoNome(a))).join(", ");
+    return `<button class="slot ev prova" style="${st}" title="${h} · Prova no Detran · ${VEIC[i.x.veic]} · ${nomes}" onclick="irProva('${i.x.id}')">${h}<br><b>Prova Detran</b> · ${VEIC[i.x.veic]}<br>${nomes}</button>`;
   };
   return `<div class="cal"><div class="calg">
   <div class="cht"></div>${cols.map(c=>`<div class="cht${c.s===hoje?" hoje":""}">${DIAS[(c.d.getDay()+6)%7]} ${br(c.s)}</div>`).join("")}
-  <div class="chr" style="height:${H}px">${horas.map(t=>`<span style="top:${(t-ini)*KPX}px">${mt(t)}</span>`).join("")}</div>
-  ${cols.map(c=>`<div class="cdia${c.s===hoje?" hoje":""}" style="height:${H}px">${c.it.filter(i=>!soLivres||i.k==="livre").map(i=>bloco(c.s,i)).join("")}</div>`).join("")}
+  <div class="chr" style="height:${H}px">${horas.map(t=>`<span style="top:${Math.round((t-ini)*KPX)}px">${mt(t)}</span>`).join("")}</div>
+  ${cols.map(c=>`<div class="cdia${c.s===hoje?" hoje":""}" style="height:${H}px;--h:${Math.round(60*KPX)}px">${c.it.filter(i=>!soLivres||i.k==="livre").map(i=>bloco(c.s,i)).join("")}</div>`).join("")}
   </div></div>${todos.length?"":`<p class="mut">Cadastre seus horários de atendimento na aba Horários para ver os horários livres.</p>`}`;
 }
 function vAgenda(){
@@ -231,10 +231,15 @@ function painel(){
   if(pn.t==="aula"){
     const a=todasAulas().find(x=>x.id===pn.id);if(!a)return "";
     const al=alunos.find(x=>x.id===a.aluno);
-    return `<section class="card"><h2>${esc(alunoNome(a.aluno))}</h2><p>${br(a.data)} · ${a.ini} às ${a.fim}${a.obs?`<br><span class="mut">${esc(a.obs)}</span>`:""}</p>
-    ${al&&al.whats?`<p><a class="lk" href="${waLink(al.whats)}" target="_blank" rel="noopener">WhatsApp: ${fmtW(al.whats)}</a></p>`:""}
-    ${cancAsk?`<button class="btn" style="background:var(--dg);color:#fff" onclick="delAula('${a.id}')">Confirmar: cancelar esta aula</button>`:`<button class="btn ghost" onclick="cancAsk=true;render()">Cancelar esta aula</button>`}
-    <button class="btn ghost" onclick="pn=null;render()">Fechar</button></section>`;
+    const opts=[...alunos].sort((x,y)=>x.nome.localeCompare(y.nome)).map(x=>`<option value="${x.id}" ${x.id===a.aluno?"selected":""}>${esc(x.nome)}</option>`).join("");
+    return `<section class="card"><h2>Editar aula</h2><p class="mut" style="margin:0 0 8px">${br(a.data)} · ${a.ini} às ${a.fim}</p>
+    <label class="mut" for="ea">Aluno</label><select id="ea">${opts}</select>
+    <div class="row"><div><label class="mut" for="ed">Dia</label><input id="ed" type="date" value="${a.data}"></div><div><label class="mut" for="ei">Início</label><input id="ei" type="time" value="${a.ini}"></div></div>
+    <input id="eo" placeholder="Observação (opcional)" maxlength="120" value="${esc(a.obs||"")}">
+    ${al&&al.whats?`<p style="margin:0 0 8px"><a class="lk" href="${waLink(al.whats)}" target="_blank" rel="noopener">WhatsApp: ${fmtW(al.whats)}</a></p>`:""}
+    <button class="btn" onclick="salvarEdicaoAula('${a.id}')">Salvar alterações</button>
+    ${cancAsk?`<button class="btn" style="background:var(--dg);color:#fff;margin-top:8px" onclick="delAula('${a.id}')">Confirmar: cancelar esta aula</button>`:`<button class="btn ghost" onclick="cancAsk=true;render()">Cancelar esta aula</button>`}
+    <button class="btn ghost" onclick="pn=null;err='';render()">Fechar</button>${err?`<p class="msg">${esc(err)}</p>`:""}</section>`;
   }
   if(!alunos.length)return `<section class="card"><p class="mut">Cadastre pelo menos um aluno na aba Alunos para marcar aulas.</p><button class="btn ghost" onclick="pn=null;render()">Fechar</button></section>`;
   const opts=[...alunos].sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("");
@@ -259,6 +264,23 @@ async function salvarAula(){
   pn=null;err="";
   for(const k of chaves)await persist("mes",k);
   render();
+}
+async function salvarEdicaoAula(id){
+  const aluno=$("#ea").value,data=$("#ed").value,ini=$("#ei").value,obs=($("#eo").value||"").trim();
+  if(!aluno){err="Escolha o aluno.";return render()}
+  if(!data||!ini){err="Informe o dia e o horário.";return render()}
+  let ok0=null,kOld=null;
+  for(const k of Object.keys(meses)){const a=meses[k].aulas.find(x=>x.id===id);if(a){ok0=a;kOld=k}}
+  if(!ok0)return;
+  garanteMes(mk(data));
+  const dur=mn(ok0.fim)-mn(ok0.ini),fim=mt(mn(ini)+dur),c=conflito(data,ini,fim,id);
+  if(c){err=c;return render()}
+  const kNew=mk(data);
+  if(kNew!==kOld){meses[kOld].aulas=meses[kOld].aulas.filter(x=>x.id!==id);const m=meses[kNew]=meses[kNew]||{aulas:[],provas:[]};m.aulas.push({...ok0,aluno,data,ini,fim,obs})}
+  else Object.assign(ok0,{aluno,data,ini,fim,obs});
+  okMsg=`Aula atualizada: ${alunoNome(aluno)}, ${br(data)} às ${ini}.`;pn=null;err="";
+  if(kNew!==kOld)await persist("mes",kOld);
+  await persist("mes",kNew);render();
 }
 async function delAula(id){
   for(const k of Object.keys(meses)){const m=meses[k];const i=m.aulas.findIndex(a=>a.id===id);
