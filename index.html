@@ -87,7 +87,7 @@ const PATH={alunos:"instrutor/alunos",materiais:"instrutor/materiais",config:"in
 let FB=null,USER=null,fbErr=false,tab="a",err="",msg="",okMsg="",avisos=[];
 let alunos=[],materiais=[],cfg={aula:50,janelas:{}},meses={},unsub=[],watched=new Set();
 let semIni=segunda(new Date()),soLivres=false,pn=null,cancAsk=false,wq=Promise.resolve(),wn=0;
-let editA=null,delA=null,draftA=null,filtroA="",editP=null,delP=null,draftP=null,draftM=null,ftM="todos",delM=null,draftJ=null;
+let stA="andamento",editA=null,delA=null,draftA=null,filtroA="",editP=null,delP=null,draftP=null,draftM=null,ftM="todos",delM=null,draftJ=null;
 /* ---------- armazenamento ---------- */
 function persist(kind,key){
   const path=kind==="mes"?PATH.mes(key):PATH[kind];
@@ -179,7 +179,7 @@ function slotsDoDia(d){
   jan.forEach(({a,b})=>{let t=mn(a);const f=mn(b);while(t+dur<=f){out.push([t,t+dur]);t+=dur}});
   return out;
 }
-const KPX=0.7;
+const KPX=0.8;
 function calendario(){
   const dias=[0,1,2,3,4,5,6].map(i=>addD(semIni,i)),hoje=ds(new Date());
   const cols=dias.map(d=>{
@@ -198,9 +198,9 @@ function calendario(){
   const H=(fim-ini)*KPX;
   const horas=[];for(let t=ini;t<fim;t+=60)horas.push(t);
   const bloco=(s,i)=>{
-    const h=`${mt(i.a)}–${mt(i.b)}`,alt=Math.max(20,Math.round((i.b-i.a)*KPX)-2),st=`top:${Math.round((i.a-ini)*KPX)}px;height:${alt}px`,um=alt<44;
-    if(i.k==="livre")return `<button class="slot ev livre${pn&&pn.t==="marcar"&&pn.slots.some(z=>z.data===s&&z.ini===mt(i.a))?" sel":""}" style="${st}" title="${h} · livre" onclick="marcar('${s}',${i.a})">${um?mt(i.a)+" livre":h+"<br>livre"}</button>`;
-    if(i.k==="aula"){const n=esc(alunoNome(i.x.aluno));return `<button class="slot ev aula" style="${st}" title="${h} · ${n}${i.x.obs?" · "+esc(i.x.obs):""}" onclick="abrirAula('${i.x.id}')">${um?mt(i.a)+" <b>"+n+"</b>":h+"<br><b>"+n+"</b>"}</button>`}
+    const h=`${mt(i.a)}–${mt(i.b)}`,alt=Math.max(20,Math.round((i.b-i.a)*KPX)-2),st=`top:${Math.round((i.a-ini)*KPX)}px;height:${alt}px`,um=alt<34;
+    if(i.k==="livre")return `<button class="slot ev livre${pn&&pn.t==="marcar"&&pn.slots.some(z=>z.data===s&&z.ini===mt(i.a))?" sel":""}" style="${st}" title="${h} · livre" onclick="marcar('${s}',${i.a})">${um?h+" livre":h+"<br>livre"}</button>`;
+    if(i.k==="aula"){const n=esc(alunoNome(i.x.aluno));return `<button class="slot ev aula" style="${st}" title="${h} · ${n}${i.x.obs?" · "+esc(i.x.obs):""}" onclick="abrirAula('${i.x.id}')">${um?h+" <b>"+n+"</b>":h+"<br><b>"+n+"</b>"}</button>`}
     const nomes=i.x.alunos.map(a=>esc(alunoNome(a))).join(", ");
     return `<button class="slot ev prova" style="${st}" title="${h} · Prova no Detran · ${VEIC[i.x.veic]} · ${nomes}" onclick="irProva('${i.x.id}')">${h}<br><b>Prova Detran</b> · ${VEIC[i.x.veic]}<br>${nomes}</button>`;
   };
@@ -231,7 +231,7 @@ function painel(){
   if(pn.t==="aula"){
     const a=todasAulas().find(x=>x.id===pn.id);if(!a)return "";
     const al=alunos.find(x=>x.id===a.aluno);
-    const opts=[...alunos].sort((x,y)=>x.nome.localeCompare(y.nome)).map(x=>`<option value="${x.id}" ${x.id===a.aluno?"selected":""}>${esc(x.nome)}</option>`).join("");
+    const opts=[...alunos].filter(x=>!x.concluido||x.id===a.aluno).sort((x,y)=>x.nome.localeCompare(y.nome)).map(x=>`<option value="${x.id}" ${x.id===a.aluno?"selected":""}>${esc(x.nome)}</option>`).join("");
     return `<section class="card"><h2>Editar aula</h2><p class="mut" style="margin:0 0 8px">${br(a.data)} · ${a.ini} às ${a.fim}</p>
     <label class="mut" for="ea">Aluno</label><select id="ea">${opts}</select>
     <div class="row"><div><label class="mut" for="ed">Dia</label><input id="ed" type="date" value="${a.data}"></div><div><label class="mut" for="ei">Início</label><input id="ei" type="time" value="${a.ini}"></div></div>
@@ -241,22 +241,26 @@ function painel(){
     ${cancAsk?`<button class="btn" style="background:var(--dg);color:#fff;margin-top:8px" onclick="delAula('${a.id}')">Confirmar: cancelar esta aula</button>`:`<button class="btn ghost" onclick="cancAsk=true;render()">Cancelar esta aula</button>`}
     <button class="btn ghost" onclick="pn=null;err='';render()">Fechar</button>${err?`<p class="msg">${esc(err)}</p>`:""}</section>`;
   }
-  if(!alunos.length)return `<section class="card"><p class="mut">Cadastre pelo menos um aluno na aba Alunos para marcar aulas.</p><button class="btn ghost" onclick="pn=null;render()">Fechar</button></section>`;
-  const opts=[...alunos].sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("");
+  if(!alunos.some(a=>!a.concluido))return `<section class="card"><p class="mut">Cadastre pelo menos um aluno em andamento na aba Alunos para marcar aulas.</p><button class="btn ghost" onclick="pn=null;render()">Fechar</button></section>`;
+  const opts=[...alunos].filter(a=>!a.concluido).sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("");
   const sl=pn.t==="marcar"?[...pn.slots].sort((x,y)=>(x.data+x.ini).localeCompare(y.data+y.ini)):[],n=pn.t==="marcar"?pn.slots.length:1;
-  const q=pn.t==="marcar"?`<p>${sl.map(x=>`${br(x.data)} · ${x.ini} às ${mt(mn(x.ini)+(cfg.aula||50))}`).join("<br>")}</p><p class="mut" style="font-size:13px;margin:0 0 8px">Toque em outros horários livres para marcar mais de uma aula seguida.</p>`:
-    `<div class="row"><input id="pd" type="date" value="${pn.data}"><input id="pi" type="time" value="${pn.ini}"></div><p class="mut" style="font-size:13px;margin:0 0 8px">A aula dura ${cfg.aula||50} minutos.</p>`;
+  const dur0=cfg.aula||50,cont=sl.length>1&&sl.every((x,k)=>k===0||(x.data===sl[k-1].data&&mn(x.ini)===mn(sl[k-1].ini)+dur0));
+  const resumo=cont?`<p class="ok" style="margin:0 0 8px">${sl.length} aulas seguidas: ${sl[0].ini} às ${mt(mn(sl[sl.length-1].ini)+dur0)}</p>`:"";
+  const q=pn.t==="marcar"?`<p>${sl.map(x=>`${br(x.data)} · ${x.ini} às ${mt(mn(x.ini)+(cfg.aula||50))}`).join("<br>")}</p>${resumo}<p class="mut" style="font-size:13px;margin:0 0 8px">Toque em outros horários livres para marcar mais de uma aula seguida.</p>`:
+    `<div class="row"><input id="pd" type="date" value="${pn.data}"><input id="pi" type="time" value="${pn.ini}" oninput="prevExtra()"></div><select id="pq" onchange="prevExtra()">${[1,2,3,4,5,6].map(k=>`<option value="${k}" ${(pn.qtd||1)==k?"selected":""}>${k} ${k===1?"aula":"aulas seguidas"}</option>`).join("")}</select><p class="ok" id="prev" style="margin:0 0 8px">${prevTxt(pn.ini,pn.qtd||1)}</p>`;
   return `<section class="card" ${pn.t==="marcar"?'style="position:sticky;top:0;z-index:5;box-shadow:0 4px 14px #0003"':""}><h2>Marcar aula</h2>${q}<select id="pa"><option value="">Escolha o aluno</option>${opts}</select><input id="po" placeholder="Observação (opcional)" maxlength="120">
-  <button class="btn" onclick="salvarAula()">Marcar ${n===1?"aula":n+" aulas"}</button><button class="btn ghost" onclick="pn=null;err='';render()">Cancelar</button>${err?`<p class="msg">${esc(err)}</p>`:""}</section>`;
+  <button class="btn" id="bm" onclick="salvarAula()">Marcar ${(pn.t==="extra"?(pn.qtd||1):n)===1?"aula":(pn.t==="extra"?(pn.qtd||1):n)+" aulas"}</button><button class="btn ghost" onclick="pn=null;err='';render()">Cancelar</button>${err?`<p class="msg">${esc(err)}</p>`:""}</section>`;
 }
+const prevTxt=(i,q)=>i?`Das ${i} às ${mt(mn(i)+q*(cfg.aula||50))} (${q} ${q===1?"aula":"aulas"} de ${cfg.aula||50} min)`:"";
+function prevExtra(){const i=$("#pi").value,q=+$("#pq").value||1;$("#prev").textContent=prevTxt(i,q);const b=$("#bm");if(b)b.textContent=q===1?"Marcar aula":`Marcar ${q} aulas`}
 async function salvarAula(){
-  const aluno=$("#pa").value,obs=($("#po").value||"").trim();let lista;
-  if(pn.t==="extra"){const data=$("#pd").value,ini=$("#pi").value;pn={...pn,data,ini};lista=[{data,ini}]}
+  const aluno=$("#pa").value,obs=($("#po").value||"").trim(),dur=cfg.aula||50;let lista;
+  if(pn.t==="extra"){const data=$("#pd").value,ini=$("#pi").value,q=Math.min(6,Math.max(1,+($("#pq")||{}).value||1));pn={...pn,data,ini,qtd:q};lista=ini?[...Array(q)].map((_,k)=>({data,ini:mt(mn(ini)+k*dur)})):[{data,ini}]}
   else lista=[...pn.slots].sort((x,y)=>(x.data+x.ini).localeCompare(y.data+y.ini));
   if(!aluno){err="Escolha o aluno.";return render()}
   if(lista.some(x=>!x.data||!x.ini)){err="Informe o dia e o horário.";return render()}
+  if(lista.some(x=>mn(x.ini)+dur>1440)){err="A aula passaria da meia-noite.";return render()}
   lista.forEach(x=>garanteMes(mk(x.data)));
-  const dur=cfg.aula||50;
   for(const x of lista){const c=conflito(x.data,x.ini,mt(mn(x.ini)+dur));if(c){err=(lista.length>1?`${br(x.data)} ${x.ini}: `:"")+c;return render()}}
   const chaves=new Set();
   lista.forEach(x=>{const k=mk(x.data),m=meses[k]=meses[k]||{aulas:[],provas:[]};m.aulas.push({id:uid(),data:x.data,ini:x.ini,fim:mt(mn(x.ini)+dur),aluno,obs});chaves.add(k)});
@@ -290,11 +294,21 @@ async function delAula(id){
 const CAT={A:"Categoria A (moto)",B:"Categoria B (carro)",AB:"Categorias A e B"},CATC={A:"A",B:"B",AB:"A e B"};
 function proxAula(id){const h=ds(new Date());const l=todasAulas().filter(a=>a.aluno===id&&a.data>=h).sort((a,b)=>(a.data+a.ini).localeCompare(b.data+b.ini));return l[0]||null}
 function listaA(){
-  const q=norm(filtroA),l=[...alunos].filter(a=>!q||norm(a.nome).includes(q)).sort((a,b)=>a.nome.localeCompare(b.nome));
-  if(!l.length)return `<p class="mut">${alunos.length?"Nenhum aluno encontrado.":"Nenhum aluno ainda."}</p>`;
-  return l.map(a=>{const pa=proxAula(a.id);return `<div class="item"><div><b>${esc(a.nome)}</b><small><span class="chip">${CATC[a.cat]}</span>${a.prova?"com prova no Detran":"sem prova no Detran"}${pa?` · próxima aula ${br(pa.data)} ${pa.ini}`:""}</small>
+  const q=norm(filtroA),l=[...alunos].filter(a=>(stA==="todos"||(stA==="concluidos"?!!a.concluido:!a.concluido))&&(!q||norm(a.nome).includes(q))).sort((a,b)=>a.nome.localeCompare(b.nome));
+  if(!l.length)return `<p class="mut">${alunos.length?"Nenhum aluno nesta lista.":"Nenhum aluno ainda."}</p>`;
+  return l.map(a=>{const pa=a.concluido?null:proxAula(a.id);return `<div class="item"${a.concluido?' style="opacity:.85"':""}><div><b>${esc(a.nome)}</b><small><span class="chip">${CATC[a.cat]}</span>${a.concluido?`<span class="chip" style="background:var(--ok);color:#fff">Concluído${a.conclusao?" em "+br(a.conclusao):""}</span>`:""}${a.prova?"com prova no Detran":"sem prova no Detran"}${pa?` · próxima aula ${br(pa.data)} ${pa.ini}`:""}</small>
   ${a.whats?`<small><a class="lk" href="${waLink(a.whats)}" target="_blank" rel="noopener">WhatsApp ${fmtW(a.whats)}</a></small>`:""}${a.obs?`<small>${esc(a.obs)}</small>`:""}</div>
-  ${delA===a.id?`<div><button class="ico" style="font-size:14px;font-weight:800;color:var(--dg)" onclick="delAluno('${a.id}')">Sim, excluir</button><button class="ico" style="font-size:14px" onclick="delA=null;render()">Não</button></div>`:`<div><button class="ico" onclick="editAluno('${a.id}')" aria-label="Editar aluno">✎</button><button class="ico" onclick="delA='${a.id}';render()" aria-label="Excluir aluno">🗑</button></div>`}</div>`}).join("");
+  ${delA===a.id?`<div><button class="ico" style="font-size:14px;font-weight:800;color:var(--dg)" onclick="delAluno('${a.id}')">Sim, excluir</button><button class="ico" style="font-size:14px" onclick="delA=null;render()">Não</button></div>`:`<div><button class="ico" style="font-size:13px;font-weight:800" onclick="concluir('${a.id}')">${a.concluido?"Reabrir":"Concluiu"}</button><button class="ico" onclick="editAluno('${a.id}')" aria-label="Editar aluno">✎</button><button class="ico" onclick="delA='${a.id}';render()" aria-label="Excluir aluno">🗑</button></div>`}</div>`}).join("");
+}
+async function concluir(id){
+  const a=alunos.find(x=>x.id===id);if(!a)return;avisos=[];
+  if(a.concluido){a.concluido=false;delete a.conclusao;okMsg=a.nome+" voltou para em andamento."}
+  else{
+    a.concluido=true;a.conclusao=ds(new Date());okMsg=a.nome+" concluiu o processo.";
+    const h=ds(new Date()),fut=todasAulas().filter(x=>x.aluno===id&&x.data>=h).length+todasProvas().filter(p=>p.alunos.includes(id)&&p.data>=h).length;
+    if(fut)avisos=[`Atenção: ${a.nome} ainda tem ${fut} aula(s) ou prova(s) marcada(s) daqui para a frente.`];
+  }
+  await persist("alunos");render();
 }
 function filtraA(v){filtroA=v;$("#lal").innerHTML=listaA()}
 function vAlunos(){
@@ -307,7 +321,7 @@ function vAlunos(){
   <input id="ao" placeholder="Observação (opcional)" maxlength="120" value="${esc(e.obs||"")}">
   <button class="btn" onclick="salvarAluno()">${editA?"Salvar alterações":"Adicionar aluno"}</button>${editA?`<button class="btn ghost" onclick="editA=null;draftA=null;err='';render()">Cancelar</button>`:""}
   ${err?`<p class="msg">${esc(err)}</p>`:""}</section>
-  <section class="card"><h2>Alunos (${alunos.length})</h2><input id="bs" placeholder="Buscar aluno" oninput="filtraA(this.value)" value="${esc(filtroA)}"><div id="lal">${listaA()}</div></section>`;
+  <section class="card"><h2>Alunos</h2><div class="nav" style="flex-wrap:wrap">${[["andamento","Em andamento ("+alunos.filter(a=>!a.concluido).length+")"],["concluidos","Concluídos ("+alunos.filter(a=>a.concluido).length+")"],["todos","Todos"]].map(([k,l])=>`<button style="${stA===k?"background:#f2c14e;color:#14213d;border-color:#f2c14e":""}" onclick="stA='${k}';render()">${l}</button>`).join("")}</div><input id="bs" placeholder="Buscar aluno" oninput="filtraA(this.value)" value="${esc(filtroA)}"><div id="lal">${listaA()}</div></section>`;
 }
 async function salvarAluno(){
   const nome=$("#an").value.trim(),whats=($("#aw").value||"").replace(/\D/g,""),cat=$("#ac").value,prova=$("#ap").value==="1",obs=$("#ao").value.trim();
@@ -331,7 +345,7 @@ function vProvas(){
   const hoje=ds(new Date()),todas=todasProvas();
   const prox=todas.filter(p=>p.data>=hoje).sort(cmpP),ant=todas.filter(p=>p.data<hoje).sort((a,b)=>cmpP(b,a)).slice(0,10);
   const e=(editP&&todas.find(p=>p.id===editP))||draftP||{data:hoje,ini:"08:00",fim:"11:00",veic:"carro",alunos:[],obs:""};
-  const al=[...alunos].sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>`<label class="item"><span><b>${esc(a.nome)}</b><small>${CATC[a.cat]} · ${a.prova?"com prova no pacote":"sem prova no pacote"}</small></span><input type="checkbox" class="pvs" value="${a.id}" ${e.alunos.includes(a.id)?"checked":""}></label>`).join("");
+  const al=[...alunos].filter(a=>!a.concluido||e.alunos.includes(a.id)).sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>`<label class="item"><span><b>${esc(a.nome)}</b><small>${CATC[a.cat]} · ${a.prova?"com prova no pacote":"sem prova no pacote"}</small></span><input type="checkbox" class="pvs" value="${a.id}" ${e.alunos.includes(a.id)?"checked":""}></label>`).join("");
   return `<section class="card"><h2>${editP?"Editar prova":"Agendar prova prática no Detran"}</h2>
   <input id="pvd" type="date" value="${e.data}">
   <div class="row"><div><label class="mut" for="pvi">Início</label><input id="pvi" type="time" value="${e.ini}"></div><div><label class="mut" for="pvf">Fim</label><input id="pvf" type="time" value="${e.fim}"></div></div>
