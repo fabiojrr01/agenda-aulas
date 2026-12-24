@@ -46,6 +46,10 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--tx)}
 .slot.prova{background:#f2c14e44;border-color:#f2c14e}
 .slot.ocup{opacity:.55}
 .slot.sel{background:#f2c14e66;border-color:#f2c14e;font-weight:700}
+.slot.ev.pas{opacity:.55}
+.agora{position:absolute;left:0;right:0;height:0;border-top:2px solid #e5484d;z-index:6;pointer-events:none}
+.agora::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:#e5484d}
+.agoraL{position:absolute;right:2px;transform:translateY(-50%);background:#e5484d;color:#fff;border-radius:4px;padding:0 3px;font-size:10px;z-index:6}
 .ok{font-weight:700;margin:0 0 10px;color:var(--ok)}
 .warn{background:#f2c14e33;border:1px solid #f2c14e;border-radius:10px;padding:10px;margin:0 0 10px;font-size:14px}
 .msg{color:var(--dg);margin:8px 0 0;font-weight:600}
@@ -87,7 +91,7 @@ const PATH={alunos:"instrutor/alunos",materiais:"instrutor/materiais",config:"in
 let FB=null,USER=null,fbErr=false,tab="a",err="",msg="",okMsg="",avisos=[];
 let alunos=[],materiais=[],cfg={aula:50,janelas:{}},meses={},unsub=[],watched=new Set();
 let semIni=segunda(new Date()),soLivres=false,pn=null,cancAsk=false,wq=Promise.resolve(),wn=0;
-let stA="andamento",editA=null,delA=null,draftA=null,filtroA="",editP=null,delP=null,draftP=null,draftM=null,ftM="todos",delM=null,draftJ=null;
+let envio=false,envSel=[],envJuntar=true,envOk="",stA="andamento",editA=null,delA=null,draftA=null,filtroA="",editP=null,delP=null,draftP=null,draftM=null,ftM="todos",delM=null,draftJ=null;
 /* ---------- armazenamento ---------- */
 function persist(kind,key){
   const path=kind==="mes"?PATH.mes(key):PATH[kind];
@@ -147,7 +151,7 @@ function gate(){
   if(USER.email!==DONO)return `<section class="card"><h2>Sem acesso</h2><p class="mut">O e-mail ${esc(USER.email)} não tem acesso a este app.</p><button class="btn ghost" onclick="fbLogout()">Sair e usar outra conta</button></section>`;
   return "";
 }
-function go(t){tab=t;err="";msg="";okMsg="";avisos=[];pn=null;cancAsk=false;editA=null;delA=null;draftA=null;editP=null;delP=null;draftP=null;draftM=null;delM=null;draftJ=null;if(t==="a")garanteSemana();render()}
+function go(t){tab=t;err="";msg="";okMsg="";avisos=[];pn=null;envio=false;envSel=[];cancAsk=false;editA=null;delA=null;draftA=null;editP=null;delP=null;draftP=null;draftM=null;delM=null;draftJ=null;if(t==="a")garanteSemana();render()}
 function render(){
   const g=gate();
   const who=FIREBASE_CONFIG&&USER&&!g?`<p class="mut" style="margin:0 0 10px;font-size:13px">${esc(USER.email)} · <a href="#" class="lk" onclick="fbLogout();return false">Sair</a></p>`:"";
@@ -181,7 +185,7 @@ function slotsDoDia(d){
 }
 const KPX=0.8;
 function calendario(){
-  const dias=[0,1,2,3,4,5,6].map(i=>addD(semIni,i)),hoje=ds(new Date());
+  const dias=[0,1,2,3,4,5,6].map(i=>addD(semIni,i)),ag=new Date(),hoje=ds(ag),nowMin=ag.getHours()*60+ag.getMinutes();
   const cols=dias.map(d=>{
     const s=ds(d),aulas=aulasDe(s),provas=provasDe(s),it=[];
     slotsDoDia(d).forEach(([a,b])=>{
@@ -195,36 +199,70 @@ function calendario(){
   const todos=cols.flatMap(c=>c.it);
   let ini=todos.length?Math.floor(Math.min(...todos.map(i=>i.a))/60)*60:360,fim=todos.length?Math.ceil(Math.max(...todos.map(i=>i.b))/60)*60:1080;
   if(fim-ini<240)fim=ini+240;
-  const H=(fim-ini)*KPX;
+  const H=(fim-ini)*KPX,temHoje=cols.some(c=>c.s===hoje),fora=nowMin<ini||nowMin>fim,yAgora=Math.round((nowMin-ini)*KPX);
   const horas=[];for(let t=ini;t<fim;t+=60)horas.push(t);
   const bloco=(s,i)=>{
     const h=`${mt(i.a)}–${mt(i.b)}`,alt=Math.max(20,Math.round((i.b-i.a)*KPX)-2),st=`top:${Math.round((i.a-ini)*KPX)}px;height:${alt}px`,um=alt<34;
-    if(i.k==="livre")return `<button class="slot ev livre${pn&&pn.t==="marcar"&&pn.slots.some(z=>z.data===s&&z.ini===mt(i.a))?" sel":""}" style="${st}" title="${h} · livre" onclick="marcar('${s}',${i.a})">${um?h+" livre":h+"<br>livre"}</button>`;
-    if(i.k==="aula"){const n=esc(alunoNome(i.x.aluno));return `<button class="slot ev aula" style="${st}" title="${h} · ${n}${i.x.obs?" · "+esc(i.x.obs):""}" onclick="abrirAula('${i.x.id}')">${um?h+" <b>"+n+"</b>":h+"<br><b>"+n+"</b>"}</button>`}
+    const pas=s<hoje||(s===hoje&&i.b<=nowMin)?" pas":"";
+    if(i.k==="livre"){const sels=envio?envSel:(pn&&pn.t==="marcar"?pn.slots:[]);return `<button class="slot ev livre${sels.some(z=>z.data===s&&z.ini===mt(i.a))?" sel":""}${pas}" style="${st}" title="${h} · livre" onclick="${envio?"marcarEnvio":"marcar"}('${s}',${i.a})">${um?h+" livre":h+"<br>livre"}</button>`}
+    if(i.k==="aula"){const n=esc(alunoNome(i.x.aluno));return `<button class="slot ev aula${pas}" style="${st}" title="${h} · ${n}${i.x.obs?" · "+esc(i.x.obs):""}" onclick="abrirAula('${i.x.id}')">${um?h+" <b>"+n+"</b>":h+"<br><b>"+n+"</b>"}</button>`}
     const nomes=i.x.alunos.map(a=>esc(alunoNome(a))).join(", ");
-    return `<button class="slot ev prova" style="${st}" title="${h} · Prova no Detran · ${VEIC[i.x.veic]} · ${nomes}" onclick="irProva('${i.x.id}')">${h}<br><b>Prova Detran</b> · ${VEIC[i.x.veic]}<br>${nomes}</button>`;
+    return `<button class="slot ev prova${pas}" style="${st}" title="${h} · Prova no Detran · ${VEIC[i.x.veic]} · ${nomes}" onclick="irProva('${i.x.id}')">${h}<br><b>Prova Detran</b> · ${VEIC[i.x.veic]}<br>${nomes}</button>`;
   };
-  return `<div class="cal"><div class="calg">
+  return `<div class="cal" data-ini="${ini}" data-fim="${fim}"><div class="calg">
   <div class="cht"></div>${cols.map(c=>`<div class="cht${c.s===hoje?" hoje":""}">${DIAS[(c.d.getDay()+6)%7]} ${br(c.s)}</div>`).join("")}
-  <div class="chr" style="height:${H}px">${horas.map(t=>`<span style="top:${Math.round((t-ini)*KPX)}px">${mt(t)}</span>`).join("")}</div>
-  ${cols.map(c=>`<div class="cdia${c.s===hoje?" hoje":""}" style="height:${H}px;--h:${Math.round(60*KPX)}px">${c.it.filter(i=>!soLivres||i.k==="livre").map(i=>bloco(c.s,i)).join("")}</div>`).join("")}
+  <div class="chr" style="height:${H}px">${horas.map(t=>`<span style="top:${Math.round((t-ini)*KPX)}px">${mt(t)}</span>`).join("")}${temHoje?`<span class="agoraL" style="top:${yAgora}px${fora?";display:none":""}">${mt(nowMin)}</span>`:""}</div>
+  ${cols.map(c=>`<div class="cdia${c.s===hoje?" hoje":""}" style="height:${H}px;--h:${Math.round(60*KPX)}px">${c.it.filter(i=>!soLivres||i.k==="livre").map(i=>bloco(c.s,i)).join("")}${c.s===hoje?`<div class="agora" style="top:${yAgora}px${fora?";display:none":""}"></div>`:""}</div>`).join("")}
   </div></div>${todos.length?"":`<p class="mut">Cadastre seus horários de atendimento na aba Horários para ver os horários livres.</p>`}`;
 }
 function vAgenda(){
   const fim=addD(semIni,6);
   return `<div class="nav"><button onclick="semana(-1)" aria-label="Semana anterior">‹</button><b>${br(ds(semIni))} a ${br(ds(fim))}/${fim.getFullYear()}</b><button onclick="semana(1)" aria-label="Próxima semana">›</button></div>
-  <div class="nav"><button onclick="hojeSem()">Hoje</button><label style="display:flex;gap:8px;align-items:center;flex:1"><input type="checkbox" ${soLivres?"checked":""} onchange="soLivres=this.checked;render()"> Só horários livres</label><button onclick="extra()">+ Aula em outro horário</button></div>
-  ${painel()}${calendario()}`;
+  <div class="nav" style="flex-wrap:wrap"><button onclick="hojeSem()">Hoje</button><label style="display:flex;gap:8px;align-items:center;flex:1"><input type="checkbox" ${soLivres?"checked":""} onchange="soLivres=this.checked;render()"> Só horários livres</label><button onclick="envio?sairEnvio():entrarEnvio()" style="${envio?"background:#f2c14e;color:#14213d;border-color:#f2c14e":""}">Enviar horários livres</button><button onclick="extra()">+ Aula em outro horário</button></div>
+  ${envio?painelEnvio():painel()}${calendario()}`;
 }
 function semana(n){semIni=addD(semIni,7*n);garanteSemana();pn=null;err="";okMsg="";render()}
-function hojeSem(){semIni=segunda(new Date());garanteSemana();pn=null;render()}
+function hojeSem(){semIni=segunda(new Date());garanteSemana();pn=null;render();const l=$(".agora");if(l&&l.style.display!=="none")l.scrollIntoView({block:"center",behavior:"smooth"})}
+const pdt=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+function livresSemana(){
+  const out=[],h=ds(new Date()),ag=new Date(),nm=ag.getHours()*60+ag.getMinutes();
+  for(let i=0;i<7;i++){const d=addD(semIni,i),s=ds(d);if(s<h)continue;const au=aulasDe(s),pv=provasDe(s);
+    slotsDoDia(d).forEach(([a,b])=>{if(s===h&&b<=nm)return;if(au.find(x=>ov(mn(x.ini),mn(x.fim),a,b))||pv.find(x=>ov(mn(x.ini),mn(x.fim),a,b)))return;out.push({data:s,ini:mt(a)})})}
+  return out;
+}
+function entrarEnvio(){envio=true;envSel=[];envOk="";pn=null;err="";okMsg="";render()}
+function sairEnvio(){envio=false;envSel=[];envOk="";render()}
+function marcarEnvio(s,a){const ini=mt(a),i=envSel.findIndex(x=>x.data===s&&x.ini===ini);if(i>=0)envSel.splice(i,1);else envSel.push({data:s,ini});envOk="";render()}
+function todosLivres(){envSel=livresSemana();envOk="";render()}
+function msgHorarios(){
+  const dur=cfg.aula||50,por={};
+  [...envSel].sort((x,y)=>(x.data+x.ini).localeCompare(y.data+y.ini)).forEach(x=>{(por[x.data]=por[x.data]||[]).push(x)});
+  const dias=Object.keys(por).sort().map(d=>{
+    const f=[];por[d].forEach(x=>{const a=mn(x.ini),b=a+dur,u=f[f.length-1];if(envJuntar&&u&&u.b===a){u.b=b;u.n++}else f.push({a,b,n:1})});
+    return `${DIAS[(pdt(d).getDay()+6)%7]} ${br(d)}\n`+f.map(z=>`• ${mt(z.a)} às ${mt(z.b)}${z.n>1?` (${z.n} aulas)`:""}`).join("\n");
+  });
+  return "Olá! Tenho estes horários disponíveis para aula:\n\n"+dias.join("\n\n")+"\n\nQual horário você prefere?";
+}
+function painelEnvio(){
+  return `<section class="card" style="position:sticky;top:0;z-index:5;box-shadow:0 4px 14px #0003"><h2>Enviar horários livres</h2>
+  <p class="mut" style="margin:0 0 8px;font-size:13px">Toque nos horários livres que quer oferecer. ${envSel.length} selecionado(s).</p>
+  <div class="row"><button class="btn ghost" style="margin:0" onclick="todosLivres()">Todos os livres da semana</button><button class="btn ghost" style="margin:0" onclick="envSel=[];envOk='';render()">Limpar</button></div>
+  <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" ${envJuntar?"checked":""} onchange="envJuntar=this.checked;render()"> Juntar horários seguidos (ex.: 06:00 às 07:40)</label>
+  ${envSel.length?`<textarea id="msgz" rows="9">${esc(msgHorarios())}</textarea>${envOk?`<p class="ok">${esc(envOk)}</p>`:""}<button class="btn" onclick="copiarMsg()">Copiar mensagem</button><button class="btn ghost" onclick="zapMsg()">Abrir no WhatsApp</button>`:`<p class="mut">Nenhum horário selecionado.</p>`}
+  <button class="btn ghost" onclick="sairEnvio()">Fechar</button></section>`;
+}
+function copiarMsg(){
+  const t=$("#msgz").value,ok=()=>{envOk="Mensagem copiada. Cole no WhatsApp.";render()},fb=()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");ok()}catch(e){envOk="Não foi possível copiar. Selecione o texto e copie.";render()}a.remove()};
+  try{navigator.clipboard.writeText(t).then(ok,fb)}catch(e){fb()}
+}
+function zapMsg(){window.open("https://wa.me/?text="+encodeURIComponent($("#msgz").value),"_blank","noopener")}
 function marcar(s,a){
   const ini=mt(a);err="";okMsg="";
   if(pn&&pn.t==="marcar"){const i=pn.slots.findIndex(x=>x.data===s&&x.ini===ini);if(i>=0)pn.slots.splice(i,1);else pn.slots.push({data:s,ini});if(!pn.slots.length)pn=null;render();return}
   pn={t:"marcar",slots:[{data:s,ini}]};render();window.scrollTo({top:0,behavior:"smooth"});
 }
-function extra(){pn={t:"extra",data:ds(new Date()),ini:"08:00"};err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
-function abrirAula(id){pn={t:"aula",id};cancAsk=false;err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
+function extra(){envio=false;pn={t:"extra",data:ds(new Date()),ini:"08:00"};err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
+function abrirAula(id){envio=false;pn={t:"aula",id};cancAsk=false;err="";okMsg="";render();window.scrollTo({top:0,behavior:"smooth"})}
 function irProva(id){go("p");editProva(id)}
 function painel(){
   if(!pn)return "";
@@ -443,5 +481,13 @@ async function addJanela(){
   draftJ=null;err="";okMsg=`Horário ${ini} às ${fim} adicionado.`;await persist("config");render();
 }
 async function delJanela(d,i){cfg.janelas[d].splice(i,1);if(!cfg.janelas[d].length)delete cfg.janelas[d];okMsg="Horário removido.";await persist("config");render()}
+function atualizaAgora(){
+  const cal=$(".cal");if(!cal)return;
+  const ini=+cal.dataset.ini,fim=+cal.dataset.fim,ag=new Date(),m=ag.getHours()*60+ag.getMinutes(),l=cal.querySelector(".agora"),t=cal.querySelector(".agoraL");
+  if(!l||!t)return;
+  if(m<ini||m>fim){l.style.display=t.style.display="none";return}
+  const y=Math.round((m-ini)*KPX)+"px";l.style.display=t.style.display="";l.style.top=t.style.top=y;t.textContent=mt(m);
+}
+setInterval(atualizaAgora,30000);
 boot();
 </script></body></html>
